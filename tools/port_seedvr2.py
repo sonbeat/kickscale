@@ -1,5 +1,5 @@
 # SeedVR2-3B -> ONNX cho kickscale: VAE 1 khung (conv 2D), DiT fp16, hằng t=1000 gộp sẵn.
-# python port_seedvr2.py dl | vae | dit | up  (CPU 64 GB RAM đủ; thử nhanh: test)
+# python port_seedvr2.py dl | vae | dit | up  (CPU 64 GB RAM đủ; thử nhanh: test; Windows: PYTHONUTF8=1)
 import json, math, os, sys, time, types
 import numpy as np
 import torch
@@ -478,7 +478,7 @@ def step_up():
     repo = os.environ.get("HF_REPO", "kickvn/SeedVR2-3B-ONNX")
     shutil.copy(os.path.join(SRC, "LICENSE"), os.path.join(OUT, "LICENSE"))
     met = json.load(open(os.path.join(OUT, "metrics.json")))
-    open(os.path.join(OUT, "README.md"), "w").write(README.format(metrics=json.dumps(met, indent=1)))
+    open(os.path.join(OUT, "README.md"), "w", encoding="utf-8").write(README.format(metrics=json.dumps(met, indent=1)))
     api = HfApi()
     api.create_repo(repo, exist_ok=True)
     api.upload_folder(folder_path=OUT, repo_id=repo, ignore_patterns=["raw*/**", "raw*"])
