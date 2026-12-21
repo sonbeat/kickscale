@@ -1,0 +1,50 @@
+name: build
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release
+      - run: choco install innosetup -y --no-progress
+      - shell: pwsh
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          iscc "/DAppVer=$v" "/DCRT=C:\Windows\System32" installer\apsokeu.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apsokeu-windows
+          path: target/installer/*.exe
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release
+      - run: |
+          V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          D=target/dmg && A=$D/apsokeu.app/Contents
+          mkdir -p $A/MacOS && cp target/release/apsokeu $A/MacOS/
+          sed "s/VERSION/$V/g" installer/Info.plist > $A/Info.plist
+          codesign --force --deep -s - $D/apsokeu.app
+          ln -s /Applications $D/Applications
+          hdiutil create -volname apsokeu -srcfolder $D -ov -format UDZO target/apsokeu-mac.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apsokeu-mac
+          path: target/*.dmg
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            apsokeu-windows/*.exe
+            apsokeu-mac/*.dmg
