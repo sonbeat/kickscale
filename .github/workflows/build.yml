@@ -13,15 +13,20 @@ jobs:
       - shell: pwsh
         run: |
           $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
-          iscc "/DAppVer=$v" "/DCRT=C:\Windows\System32" installer\apsokeu.iss
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = (Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" | Sort-Object FullName | Select-Object -Last 1).FullName
+          iscc "/DAppVer=$v" "/DCRT=$crt" installer\apsokeu.iss
       - uses: actions/upload-artifact@v4
         with:
           name: apsokeu-windows
           path: target/installer/*.exe
   macos:
     runs-on: macos-latest
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "13.4"
     steps:
       - uses: actions/checkout@v4
+      - run: echo "RUSTFLAGS=-C link-arg=$(clang --print-resource-dir)/lib/darwin/libclang_rt.osx.a" >> $GITHUB_ENV
       - run: cargo build --release
       - run: |
           V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
