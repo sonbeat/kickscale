@@ -19,6 +19,7 @@ OutputBaseFilename=kickscale-setup
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\assets\icon.ico
 UninstallDisplayIcon={app}\kickscale.exe
 
 [Languages]

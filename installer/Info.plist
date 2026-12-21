@@ -6,6 +6,7 @@
 	<key>CFBundleDisplayName</key><string>KICK Scale</string>
 	<key>CFBundleIdentifier</key><string>app.kickscale</string>
 	<key>CFBundleExecutable</key><string>kickscale</string>
+	<key>CFBundleIconFile</key><string>kickscale</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>VERSION</string>
 	<key>CFBundleVersion</key><string>VERSION</string>

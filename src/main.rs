@@ -387,6 +387,6 @@ fn main() -> eframe::Result {
         mcp::serve();
         return Ok(());
     }
-    let vp = ViewportBuilder::default().with_title("KICK Scale").with_inner_size([620.0, 760.0]).with_min_inner_size([520.0, 640.0]).with_drag_and_drop(true);
+    let vp = ViewportBuilder::default().with_title("KICK Scale").with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")).unwrap_or_default()).with_inner_size([620.0, 760.0]).with_min_inner_size([520.0, 640.0]).with_drag_and_drop(true);
     eframe::run_native("kickscale", eframe::NativeOptions { viewport: vp, ..Default::default() }, Box::new(|cc| Ok(Box::new(App::new(cc)))))
 }
