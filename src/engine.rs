@@ -83,7 +83,7 @@ pub fn collect(paths: impl IntoIterator<Item = PathBuf>) -> Vec<PathBuf> {
 }
 
 pub fn models_dir() -> PathBuf {
-    dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("apsokeu").join("models")
+    dirs::data_local_dir().unwrap_or_else(|| PathBuf::from(".")).join("kickscale").join("models")
 }
 
 impl Model {
@@ -223,7 +223,7 @@ fn ok<V, R>(r: std::result::Result<V, ort::Error<R>>) -> Result<V> {
 fn session(path: &Path) -> Result<Session> {
     static ENV: std::sync::OnceLock<ort::environment::Environment> = std::sync::OnceLock::new();
     if ENV.get().is_none() {
-        let e = ok(ort::init().with_name("apsokeu").build())?;
+        let e = ok(ort::init().with_name("kickscale").build())?;
         ENV.get_or_init(|| e);
     }
     let b = ok(Session::builder(ENV.get().unwrap()))?;

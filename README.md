@@ -1,8 +1,8 @@
-# apsokeu
+# KICK Scale
 
 Phần mềm phóng to ảnh bằng AI, chạy ngay trên máy, miễn phí. Thả ảnh vào, chọn chất lượng và độ phân giải, bấm **Bắt đầu**.
 
-Tải: **[sonbeat.github.io/apsokeu](https://sonbeat.github.io/apsokeu/)** (Windows, macOS Apple Silicon). App tự báo khi có bản mới.
+Tải: **[sonbeat.github.io/kickscale](https://sonbeat.github.io/kickscale/)** (Windows, macOS Apple Silicon). App tự báo khi có bản mới.
 
 - Windows: chạy GPU qua DirectML (NVIDIA, AMD, Intel đều được). macOS: CoreML. Linux: CPU.
 - Thả được cả thư mục, xuất PNG ra thư mục nguồn hoặc thư mục tuỳ chọn.
@@ -10,7 +10,7 @@ Tải: **[sonbeat.github.io/apsokeu](https://sonbeat.github.io/apsokeu/)** (Wind
 
 ## Model
 
-Tự tải từ Hugging Face ở lần dùng đầu, lưu tại `%LOCALAPPDATA%\apsokeu\models` (macOS `~/Library/Application Support/apsokeu/models`, Linux `~/.local/share/apsokeu/models`).
+Tự tải từ Hugging Face ở lần dùng đầu, lưu tại `%LOCALAPPDATA%\kickscale\models` (macOS `~/Library/Application Support/kickscale/models`, Linux `~/.local/share/kickscale/models`).
 
 | Chất lượng | Model | Dung lượng | Giấy phép |
 |---|---|---|---|
@@ -26,12 +26,12 @@ Vào **Cài đặt → Sao chép cấu hình** rồi dán vào file cấu hình 
 ```json
 {
   "mcpServers": {
-    "apsokeu": { "command": "C:\\đường\\dẫn\\apsokeu.exe", "args": ["--mcp"] }
+    "kickscale": { "command": "C:\\đường\\dẫn\\kickscale.exe", "args": ["--mcp"] }
   }
 }
 ```
 
-Claude Code: `claude mcp add apsokeu -- "C:\đường\dẫn\apsokeu.exe" --mcp`
+Claude Code: `claude mcp add kickscale -- "C:\đường\dẫn\kickscale.exe" --mcp`
 
 Tool:
 
@@ -44,9 +44,9 @@ Tool:
 cargo build --release
 ```
 
-Windows cần để `DirectML.dll` cạnh `apsokeu.exe` (cargo tự chép vào `target/release`).
+Windows cần để `DirectML.dll` cạnh `kickscale.exe` (cargo tự chép vào `target/release`).
 
-Bộ cài Windows (Inno Setup 6): `ISCC installer\apsokeu.iss` → `target\installer\apsokeu-setup-<version>.exe`. GitHub Actions (tag `v*`) build bộ cài Windows và `.dmg` cho Mac Apple Silicon.
+Bộ cài Windows (Inno Setup 6): `ISCC installer\kickscale.iss` → `target\installer\kickscale-setup-<version>.exe`. GitHub Actions (tag `v*`) build bộ cài Windows và `.dmg` cho Mac Apple Silicon.
 
 ## Ghi công
 

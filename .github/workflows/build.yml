@@ -15,10 +15,10 @@ jobs:
           $v = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
           $crt = (Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" | Sort-Object FullName | Select-Object -Last 1).FullName
-          iscc "/DAppVer=$v" "/DCRT=$crt" installer\apsokeu.iss
+          iscc "/DAppVer=$v" "/DCRT=$crt" installer\kickscale.iss
       - uses: actions/upload-artifact@v4
         with:
-          name: apsokeu-windows
+          name: kickscale-windows
           path: target/installer/*.exe
   macos:
     runs-on: macos-latest
@@ -30,15 +30,15 @@ jobs:
       - run: cargo build --release
       - run: |
           V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          D=target/dmg && A=$D/apsokeu.app/Contents
-          mkdir -p $A/MacOS && cp target/release/apsokeu $A/MacOS/
-          sed "s/VERSION/$V/g" installer/Info.plist > $A/Info.plist
-          codesign --force --deep -s - $D/apsokeu.app
+          D=target/dmg && A="$D/KICK Scale.app/Contents"
+          mkdir -p "$A/MacOS" && cp target/release/kickscale "$A/MacOS/"
+          sed "s/VERSION/$V/g" installer/Info.plist > "$A/Info.plist"
+          codesign --force --deep -s - "$D/KICK Scale.app"
           ln -s /Applications $D/Applications
-          hdiutil create -volname apsokeu -srcfolder $D -ov -format UDZO target/apsokeu-mac.dmg
+          hdiutil create -volname "KICK Scale" -srcfolder $D -ov -format UDZO target/kickscale-mac.dmg
       - uses: actions/upload-artifact@v4
         with:
-          name: apsokeu-mac
+          name: kickscale-mac
           path: target/*.dmg
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -51,5 +51,5 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            apsokeu-windows/*.exe
-            apsokeu-mac/*.dmg
+            kickscale-windows/*.exe
+            kickscale-mac/*.dmg

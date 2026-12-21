@@ -71,7 +71,7 @@ impl App {
         prefs.model = prefs.model.min(MODELS.len() - 1);
         prefs.res = prefs.res.min(PRESETS.len());
         prefs.custom = prefs.custom.clamp(MIN_EDGE, MAX_EDGE);
-        let mut app = App { out_dir: prefs.out_dir.clone(), to_source: prefs.to_source, prefs, items: vec![], rx: None, cancel: Arc::default(), settings: std::env::var_os("APSOKEU_SETTINGS").is_some(), upd: update::Updater::new() };
+        let mut app = App { out_dir: prefs.out_dir.clone(), to_source: prefs.to_source, prefs, items: vec![], rx: None, cancel: Arc::default(), settings: std::env::var_os("KICKSCALE_SETTINGS").is_some(), upd: update::Updater::new() };
         app.upd.check(&cc.egui_ctx, true);
         app.add(std::env::args().skip(1).map(PathBuf::from));
         app
@@ -138,7 +138,7 @@ impl App {
 
     fn header(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new(if self.settings { "Cài đặt" } else { "apsokeu" }).font(semibold(20.0)));
+            ui.label(RichText::new(if self.settings { "Cài đặt" } else { "KICK Scale" }).font(semibold(20.0)));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui::icon_button(ui, if self.settings { icon::X } else { icon::GEAR_SIX }, 34.0).clicked() {
                     self.settings = !self.settings;
@@ -329,7 +329,7 @@ impl App {
         }
         ui::label(ui, "MCP cho Claude, Cursor…");
         let exe = std::env::current_exe().unwrap_or_default().display().to_string();
-        let cfg = serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": { "apsokeu": { "command": exe, "args": ["--mcp"] } } })).unwrap_or_default();
+        let cfg = serde_json::to_string_pretty(&serde_json::json!({ "mcpServers": { "kickscale": { "command": exe, "args": ["--mcp"] } } })).unwrap_or_default();
         Frame::new().fill(pal().field).stroke(Stroke::new(1.0, pal().field_border)).corner_radius(8).inner_margin(Margin::same(12)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(RichText::new(&cfg).font(FontId::monospace(13.0)).color(pal().text_soft));
@@ -387,6 +387,6 @@ fn main() -> eframe::Result {
         mcp::serve();
         return Ok(());
     }
-    let vp = ViewportBuilder::default().with_title("apsokeu").with_inner_size([620.0, 760.0]).with_min_inner_size([520.0, 640.0]).with_drag_and_drop(true);
-    eframe::run_native("apsokeu", eframe::NativeOptions { viewport: vp, ..Default::default() }, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+    let vp = ViewportBuilder::default().with_title("KICK Scale").with_inner_size([620.0, 760.0]).with_min_inner_size([520.0, 640.0]).with_drag_and_drop(true);
+    eframe::run_native("kickscale", eframe::NativeOptions { viewport: vp, ..Default::default() }, Box::new(|cc| Ok(Box::new(App::new(cc)))))
 }

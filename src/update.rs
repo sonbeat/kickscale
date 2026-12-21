@@ -5,8 +5,8 @@ use serde_json::Value;
 use std::sync::mpsc;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-const API: &str = "https://api.github.com/repos/sonbeat/apsokeu/releases/latest";
-const PAGE: &str = "https://sonbeat.github.io/apsokeu/";
+const API: &str = "https://api.github.com/repos/sonbeat/kickscale/releases/latest";
+const PAGE: &str = "https://sonbeat.github.io/kickscale/";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Release {
@@ -43,7 +43,7 @@ fn parse(r: &Value, current: &str) -> Option<Release> {
 }
 
 fn latest() -> Result<Option<Release>, String> {
-    match ureq::get(API).header("User-Agent", "apsokeu").call() {
+    match ureq::get(API).header("User-Agent", "kickscale").call() {
         Ok(r) => {
             let v: Value = serde_json::from_str(&r.into_body().read_to_string().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
             Ok(parse(&v, VERSION))

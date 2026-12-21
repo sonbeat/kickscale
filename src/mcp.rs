@@ -102,7 +102,7 @@ pub fn serve() {
             "initialize" => json!({
                 "protocolVersion": p["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": { "tools": {} },
-                "serverInfo": { "name": "apsokeu", "version": env!("CARGO_PKG_VERSION") }
+                "serverInfo": { "name": "kickscale", "version": env!("CARGO_PKG_VERSION") }
             }),
             "ping" => json!({}),
             "tools/list" => json!({ "tools": tools() }),
