@@ -341,7 +341,7 @@ impl App {
         ui.add_space(20.0);
         self.upd.row(ui);
         ui.add_space(4.0);
-        ui.label(RichText::new("UltraSharpV2 © Kim2091, CC BY-NC-SA 4.0").font(regular(13.0)).color(pal().muted));
+        ui.label(RichText::new("Model UltraSharpV2 © Kim2091").font(regular(13.0)).color(pal().muted));
     }
 }
 

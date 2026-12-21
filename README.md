@@ -12,10 +12,10 @@ Tải: **[sonbeat.github.io/kickscale](https://sonbeat.github.io/kickscale/)** (
 
 Tự tải từ Hugging Face ở lần dùng đầu, lưu tại `%LOCALAPPDATA%\kickscale\models` (macOS `~/Library/Application Support/kickscale/models`, Linux `~/.local/share/kickscale/models`).
 
-| Chất lượng | Model | Dung lượng | Giấy phép |
-|---|---|---|---|
-| Tốt | UltraSharpV2 Lite | 28 MB | CC BY-NC-SA 4.0 (không thương mại) |
-| Cao | UltraSharpV2 | 49 MB | CC BY-NC-SA 4.0 |
+| Chất lượng | Model | Dung lượng |
+|---|---|---|
+| Tốt | UltraSharpV2 Lite | 28 MB |
+| Cao | UltraSharpV2 | 49 MB |
 
 Độ phân giải: ×2, ×3, ×4, 2K/3K/4K (cạnh dài 2000/3000/4000 px, 3K là chuẩn ảnh bìa phát hành nhạc) hoặc tự nhập cạnh dài. Cạnh dài tối đa 8192 px.
 
