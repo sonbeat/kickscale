@@ -531,6 +531,19 @@ fn shrink<V>(mut tile: usize, min: usize, mut f: impl FnMut(usize) -> Result<V>)
     }
 }
 
+/// Chạy f ở luồng khác, thanh tiến độ bò dần từ a về phía b
+fn creep<T: Send>(prog: &mut dyn FnMut(f32), a: f32, b: f32, secs: f32, f: impl FnOnce() -> T + Send) -> T {
+    std::thread::scope(|s| {
+        let h = s.spawn(f);
+        let t0 = std::time::Instant::now();
+        while !h.is_finished() {
+            prog(a + (b - a) * (1.0 - (-t0.elapsed().as_secs_f32() / secs).exp()));
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        h.join().unwrap()
+    })
+}
+
 /// SeedVR2 1 bước cho 1 ảnh (VAE 1 khung, kickvn/SeedVR2-3B-ONNX), VAE chia ô
 fn seedvr(dir: &Path, img: Rgb32FImage, tw: u32, th: u32, cancel: &AtomicBool, prog: &mut dyn FnMut(f32)) -> Result<Rgb32FImage> {
     let r16 = |v: u32| ((v + 8) / 16 * 16).max(16);
@@ -541,7 +554,7 @@ fn seedvr(dir: &Path, img: Rgb32FImage, tw: u32, th: u32, cancel: &AtomicBool, p
 
     let mom = shrink(512, 128, |tile| {
         let mut enc = session(&dir.join("vae_enc.onnx"))?;
-        tiled(&x, 3, bh, bw, tile, tile / 8, 16, 0.125, 32, cancel, &mut |p| prog(p * 0.3), &mut |t, th, tw| Ok(infer(&mut enc, vec![("x", vec![1, 3, th, tw], t)])?.1))
+        tiled(&x, 3, bh, bw, tile, tile / 8, 16, 0.125, 32, cancel, &mut |p| prog(p * 0.2), &mut |t, th, tw| Ok(infer(&mut enc, vec![("x", vec![1, 3, th, tw], t)])?.1))
     })?;
 
     let (h, w) = (bh / 8, bw / 8);
@@ -565,18 +578,20 @@ fn seedvr(dir: &Path, img: Rgb32FImage, tw: u32, th: u32, cancel: &AtomicBool, p
     if cancel.load(Relaxed) {
         bail!(CANCELLED);
     }
-    prog(0.3);
+    prog(0.2);
     let mut feeds: Vec<(String, Vec<usize>, Vec<f32>)> = vec![("vid".into(), vec![1, h, w, 33], vid)];
     feeds.extend(window_inputs(1, h / 2, w / 2, false, 0));
     feeds.extend(window_inputs(1, h / 2, w / 2, true, 1));
-    let mut dit = session(&dir.join("dit.onnx"))?;
-    let v = infer(&mut dit, feeds.iter().map(|(a, b, c)| (a.as_str(), b.clone(), c.clone())).collect()).map_err(|e| if is_oom(&e) { anyhow::anyhow!("Không đủ VRAM cho ảnh này, chọn độ phân giải nhỏ hơn") } else { e })?.1;
-    drop(dit);
+    // nạp 6,7 GB + chạy DiT ~15-25 s, không có tiến độ thật
+    let v = creep(prog, 0.2, 0.6, 12.0, || {
+        let mut dit = session(&dir.join("dit.onnx"))?;
+        infer(&mut dit, feeds.iter().map(|(a, b, c)| (a.as_str(), b.clone(), c.clone())).collect())
+    }).map_err(|e| if is_oom(&e) { anyhow::anyhow!("Không đủ VRAM cho ảnh này, chọn độ phân giải nhỏ hơn") } else { e })?.1;
     drop(feeds);
     if cancel.load(Relaxed) {
         bail!(CANCELLED);
     }
-    prog(0.4);
+    prog(0.6);
 
     let mut z = vec![0f32; 16 * n];
     for p in 0..n {
@@ -586,7 +601,7 @@ fn seedvr(dir: &Path, img: Rgb32FImage, tw: u32, th: u32, cancel: &AtomicBool, p
     }
     let y = shrink(32, 8, |tile| {
         let mut dec = session(&dir.join("vae_dec.onnx"))?;
-        tiled(&z, 16, h, w, tile, tile / 4, 2, 8.0, 3, cancel, &mut |p| prog(0.4 + p * 0.6), &mut |t, th, tw| Ok(infer(&mut dec, vec![("z", vec![1, 16, th, tw], t)])?.1))
+        tiled(&z, 16, h, w, tile, tile / 4, 2, 8.0, 3, cancel, &mut |p| prog(0.6 + p * 0.4), &mut |t, th, tw| Ok(infer(&mut dec, vec![("z", vec![1, 16, th, tw], t)])?.1))
     })?;
     let hw = bh * bw;
     let mut y = y;
