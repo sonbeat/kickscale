@@ -1,5 +1,5 @@
 #ifndef AppVer
-#define AppVer "0.1.0"
+#define AppVer "0.1.1"
 #endif
 #ifndef CRT
 #define CRT "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Redist\MSVC\14.51.36231\x64\Microsoft.VC145.CRT"
