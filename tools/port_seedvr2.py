@@ -350,9 +350,10 @@ class DiT(nn.Module):
             n = len(ref.blocks)
             self.blocks = nn.ModuleList(Blk(b, emb, i == n - 1, dt, lin, mlps) for i, b in enumerate(ref.blocks))
             self.register_buffer("onw", ref.vid_out_norm.weight.float())
-            sc, sh = ada_in(ref.vid_out_ada, "out", emb, D)
-            self.register_buffer("osc", sc)
-            self.register_buffer("osh", sh)
+            # gốc trùng cache "emb_repeat_0_vid" của khối attn
+            e, a = emb[0].float().view(D, 2, 3)[:, 0], ref.vid_out_ada
+            self.register_buffer("osc", e[:, 1] + a.out_scale.float())
+            self.register_buffer("osh", e[:, 0] + a.out_shift.float())
             self.unpatch = lin(ref.vid_out.proj)
             self.cout = ref.vid_out.proj.out_features // 4
 
