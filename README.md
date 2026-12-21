@@ -16,6 +16,9 @@ Tự tải từ Hugging Face ở lần dùng đầu, lưu tại `%LOCALAPPDATA%\
 |---|---|---|
 | Tốt | UltraSharpV2 Lite | 28 MB |
 | Cao | UltraSharpV2 | 49 MB |
+| Cực cao (chỉ Windows) | [SeedVR2-3B ONNX](https://huggingface.co/kickvn/SeedVR2-3B-ONNX) | 6,6 GB |
+
+Cực cao trên RTX 5070 12 GB: 2K 27 giây, 3K 40 giây, 4K 66 giây, VRAM đỉnh ~11,5 GB.
 
 Độ phân giải: ×2, ×3, ×4, 2K/3K/4K (cạnh dài 2000/3000/4000 px, 3K là chuẩn ảnh bìa phát hành nhạc) hoặc tự nhập cạnh dài. Cạnh dài tối đa 8192 px.
 

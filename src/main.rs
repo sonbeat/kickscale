@@ -311,7 +311,7 @@ impl App {
             self.to_source = self.prefs.to_source;
         }
         ui::label(ui, "Model");
-        for m in &MODELS {
+        for m in MODELS {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(m.name).font(medium(14.0)));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

@@ -16,12 +16,12 @@ fn tools() -> Value {
     json!([
         {
             "name": "upscale",
-            "description": "Upscale images locally with AI on this computer's GPU. Writes PNG or JPG files and returns their paths. Missing models (30-50 MB) are downloaded from Hugging Face on first use.",
+            "description": "Upscale images locally with AI on this computer's GPU. Writes PNG or JPG files and returns their paths. Missing models (UltraSharp 30-50 MB, SeedVR2 ~7 GB) are downloaded from Hugging Face on first use.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "images": { "type": "array", "items": { "type": "string" }, "description": "Absolute paths of image files or folders of images" },
-                    "model": { "type": "string", "enum": models, "default": "ultrasharp-lite", "description": "ultrasharp-lite: good quality, fastest. ultrasharp: high quality" },
+                    "model": { "type": "string", "enum": models, "default": "ultrasharp-lite", "description": "ultrasharp-lite: good quality, fastest. ultrasharp: high quality. seedvr2 (Windows only): highest quality, slower, needs a strong GPU" },
                     "resolution": { "type": "string", "default": "3k", "description": format!("x2, x3, x4 multiply the size; 2k, 3k, 4k set the long edge to 2000/3000/4000 px; or a pixel count for the long edge ({}-{}). The long edge is capped at {} px.", engine::MIN_EDGE, engine::MAX_EDGE, engine::MAX_EDGE) },
                     "format": { "type": "string", "enum": engine::FORMATS, "default": "png", "description": "png: lossless. jpg: quality 95, much smaller" },
                     "output_dir": { "type": "string", "description": "Folder for the results. Omit to write next to each source image" }

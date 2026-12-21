@@ -16,9 +16,12 @@ pub struct Model {
     files: &'static [(&'static str, u64)],
 }
 
-pub const MODELS: [Model; 2] = [
+pub const MODELS: &[Model] = &[
     Model { name: "Chất lượng tốt", tag: "ultrasharp-lite", repo: "Kim2091/UltraSharpV2", files: &[("4x-UltraSharpV2_Lite_fp32_op17.onnx", 29_911_078)] },
     Model { name: "Chất lượng cao", tag: "ultrasharp", repo: "Kim2091/UltraSharpV2", files: &[("4x-UltraSharpV2_fp32_op17.onnx", 51_800_517)] },
+    // ponytail: chỉ Windows, Mac chưa thử CoreML
+    #[cfg(windows)]
+    Model { name: "Chất lượng cực cao", tag: "seedvr2", repo: "kickvn/SeedVR2-3B-ONNX", files: &[("vae_enc.onnx", 137_423_992), ("vae_dec.onnx", 216_499_803), ("dit.onnx", 2_590_059), ("dit.onnx.data", 6_665_389_336)] },
 ];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -528,13 +531,7 @@ fn shrink<V>(mut tile: usize, min: usize, mut f: impl FnMut(usize) -> Result<V>)
     }
 }
 
-/// [c, hw] → [c, n, hw]: lặp ảnh thành n khung
-fn frames(t: &[f32], c: usize, n: usize) -> Vec<f32> {
-    let hw = t.len() / c;
-    (0..c).flat_map(|ch| t[ch * hw..][..hw].repeat(n)).collect()
-}
-
-/// SeedVR2 1 bước cho 1 ảnh (port pipeline.py của moonbox-dev), VAE chia ô
+/// SeedVR2 1 bước cho 1 ảnh (VAE 1 khung, kickvn/SeedVR2-3B-ONNX), VAE chia ô
 fn seedvr(dir: &Path, img: Rgb32FImage, tw: u32, th: u32, cancel: &AtomicBool, prog: &mut dyn FnMut(f32)) -> Result<Rgb32FImage> {
     let r16 = |v: u32| ((v + 8) / 16 * 16).max(16);
     let (bw, bh) = (r16(tw), r16(th));
@@ -542,14 +539,9 @@ fn seedvr(dir: &Path, img: Rgb32FImage, tw: u32, th: u32, cancel: &AtomicBool, p
     let x: Vec<f32> = to_chw(&img).iter().map(|v| v * 2.0 - 1.0).collect();
     let (bw, bh) = (bw as usize, bh as usize);
 
-    // graph khoá 5 khung vào / 2 latent: VAE causal nên latent 0 chỉ phụ thuộc khung 0
     let mom = shrink(512, 128, |tile| {
-        let mut enc = session(&dir.join("vae_enc_first.onnx"))?;
-        tiled(&x, 3, bh, bw, tile, tile / 8, 16, 0.125, 32, cancel, &mut |p| prog(p * 0.3), &mut |t, th, tw| {
-            let (shape, d) = infer(&mut enc, vec![("x", vec![1, 3, 5, th, tw], frames(&t, 3, 5))])?;
-            let (nt, hw) = (shape.get(2).copied().unwrap_or(1), th / 8 * tw / 8);
-            Ok((0..32).flat_map(|c| d[c * nt * hw..][..hw].to_vec()).collect())
-        })
+        let mut enc = session(&dir.join("vae_enc.onnx"))?;
+        tiled(&x, 3, bh, bw, tile, tile / 8, 16, 0.125, 32, cancel, &mut |p| prog(p * 0.3), &mut |t, th, tw| Ok(infer(&mut enc, vec![("x", vec![1, 3, th, tw], t)])?.1))
     })?;
 
     let (h, w) = (bh / 8, bw / 8);
@@ -593,12 +585,8 @@ fn seedvr(dir: &Path, img: Rgb32FImage, tw: u32, th: u32, cancel: &AtomicBool, p
         }
     }
     let y = shrink(32, 8, |tile| {
-        let mut dec = session(&dir.join("vae_dec_first.onnx"))?;
-        tiled(&z, 16, h, w, tile, tile / 4, 2, 8.0, 3, cancel, &mut |p| prog(0.4 + p * 0.6), &mut |t, th, tw| {
-            let (shape, d) = infer(&mut dec, vec![("x", vec![1, 16, 2, th, tw], frames(&t, 16, 2))])?;
-            let (nf, hw) = (shape.get(2).copied().unwrap_or(1), th * 8 * tw * 8);
-            Ok((0..3).flat_map(|c| d[c * nf * hw..][..hw].to_vec()).collect())
-        })
+        let mut dec = session(&dir.join("vae_dec.onnx"))?;
+        tiled(&z, 16, h, w, tile, tile / 4, 2, 8.0, 3, cancel, &mut |p| prog(0.4 + p * 0.6), &mut |t, th, tw| Ok(infer(&mut dec, vec![("z", vec![1, 16, th, tw], t)])?.1))
     })?;
     let hw = bh * bw;
     let mut y = y;

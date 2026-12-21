@@ -1,5 +1,5 @@
 # SeedVR2-3B -> ONNX cho kickscale: VAE 1 khung (conv 2D), DiT fp16, hằng t=1000 gộp sẵn.
-# Colab GPU: python port_seedvr2.py dl | vae | dit | up      (thử nhanh CPU: test)
+# python port_seedvr2.py dl | vae | dit | up  (CPU 64 GB RAM đủ; thử nhanh: test)
 import json, math, os, sys, time, types
 import numpy as np
 import torch
@@ -28,6 +28,8 @@ def shims():
         return out
 
     fa.flash_attn_varlen_func = varlen
+    # gốc ép q,k,v bf16 cho flash-attn; giữ fp32 để đo đúng sai số port
+    torch.Tensor.bfloat16 = lambda self, *a, **k: self
     apex, an = types.ModuleType("apex"), types.ModuleType("apex.normalization")
 
     class FusedRMSNorm(nn.RMSNorm):
@@ -124,18 +126,9 @@ def export(model, args, path, inputs, outputs, axes):
         torch.onnx.export(model, args, path, input_names=inputs, output_names=outputs, dynamic_axes=axes, opset_version=17, do_constant_folding=True, dynamo=False)
 
 
-def to_fp16(src, dst):
-    import onnx
-    from onnxconverter_common import float16
-    if DEV == "cpu":
-        return __import__("shutil").copy(src, dst)
-    m = float16.convert_float_to_float16(onnx.load(src), keep_io_types=True, op_block_list=float16.DEFAULT_OP_BLOCK_LIST + ["InstanceNormalization", "Softmax"])
-    onnx.save(m, dst)
-
-
 def ort(path, feeds):
     import onnxruntime as rt
-    prov = ["CUDAExecutionProvider", "CPUExecutionProvider"] if DEV == "cuda" else ["CPUExecutionProvider"]
+    prov = [p for p in ("CUDAExecutionProvider", "DmlExecutionProvider") if p in rt.get_available_providers()] + ["CPUExecutionProvider"]
     s = rt.InferenceSession(path, providers=prov)
     return s.run(None, {k: v.cpu().numpy() if torch.is_tensor(v) else v for k, v in feeds.items()})[0]
 
@@ -187,11 +180,9 @@ def step_vae(load=True, sizes=((512, 512), (384, 640))):
         h2 = enc(x)
         y2 = dec(h_ref[:, :16])
     log(vae_2d_moments_rel=rel(h2.cpu(), h_ref.cpu()), vae_2d_psnr=psnr(y2.cpu(), y_ref.cpu()))
-    raw = os.path.join(OUT, "raw")
-    export(enc, (x,), os.path.join(raw, "vae_enc.onnx"), ["x"], ["moments"], {"x": {2: "H", 3: "W"}, "moments": {2: "h", 3: "w"}})
-    export(dec, (h_ref[:, :16],), os.path.join(raw, "vae_dec.onnx"), ["z"], ["y"], {"z": {2: "h", 3: "w"}, "y": {2: "H", 3: "W"}})
-    for n in ("vae_enc", "vae_dec"):
-        to_fp16(os.path.join(raw, n + ".onnx"), os.path.join(OUT, n + ".onnx"))
+    # ponytail: VAE để fp32 (~350 MB), fp16 khi cần nhanh hơn
+    export(enc, (x,), os.path.join(OUT, "vae_enc.onnx"), ["x"], ["moments"], {"x": {2: "H", 3: "W"}, "moments": {2: "h", 3: "w"}})
+    export(dec, (h_ref[:, :16],), os.path.join(OUT, "vae_dec.onnx"), ["z"], ["y"], {"z": {2: "h", 3: "w"}, "y": {2: "H", 3: "W"}})
     for (hh, ww) in sizes:
         for kind in ("photo", "white", "black"):
             xi = image(hh, ww, kind).to(DEV)
@@ -200,7 +191,7 @@ def step_vae(load=True, sizes=((512, 512), (384, 640))):
                 yt = dec(mt[:, :16])
             m16 = ort(os.path.join(OUT, "vae_enc.onnx"), {"x": xi})
             y16 = ort(os.path.join(OUT, "vae_dec.onnx"), {"z": mt[:, :16]})
-            log(**{f"vae_fp16_{hh}x{ww}_{kind}": {"moments_rel": rel(m16, mt.cpu()), "psnr": psnr(y16, yt.cpu()), "finite": bool(np.isfinite(y16).all() and np.isfinite(m16).all())}})
+            log(**{f"vae_onnx_{hh}x{ww}_{kind}": {"moments_rel": rel(m16, mt.cpu()), "psnr": psnr(y16, yt.cpu()), "finite": bool(np.isfinite(y16).all() and np.isfinite(m16).all())}})
 
 
 # ---------------- DiT ----------------
@@ -362,7 +353,7 @@ class DiT(nn.Module):
         f = self.patch(vid.to(dt).permute(0, 3, 1, 2))
         H, W = f.shape[2], f.shape[3]
         x, t = f.flatten(2)[0].transpose(0, 1), self.txt0
-        Ws = [(i, ((m - 1) * 30000).to(dt)[:, None, None, :], v, c.to(dt).unsqueeze(2), s.to(dt).unsqueeze(2))
+        Ws = [(i.long(), ((m - 1) * 30000).to(dt)[:, None, None, :], v.long(), c.to(dt).unsqueeze(2), s.to(dt).unsqueeze(2))
               for i, m, v, c, s in ((idx0, mask0, inv0, cos0, sin0), (idx1, mask1, inv1, cos1, sin1))]
         for i, b in enumerate(self.blocks):
             x, t = b(x, t, Ws[i % 2])
@@ -392,7 +383,7 @@ def win_inputs(h, w):
             pos = np.stack([(tt - st.start + TXT).ravel(), (hh - sh.start).ravel(), (ww - sw.start).ravel()], 1)
             ang = (pos[:, :, None] * f).reshape(n, 63)
             cos[k, :n], sin[k, :n] = np.cos(ang), np.sin(ang)
-        out += [idx, mask, inv, cos, sin]
+        out += [idx.astype(np.float32), mask, inv.astype(np.float32), cos, sin]
     return [torch.from_numpy(a) for a in out]
 
 
@@ -457,8 +448,11 @@ def step_dit(load=True, over=None, size=(512, 384), size2=(384, 640), dt=torch.f
     export(m, tuple(feeds[k].to(DEV) for k in DIT_IN), os.path.join(raw, "dit.onnx"), DIT_IN, ["v"], axes)
     import onnx
     mp = onnx.load(os.path.join(raw, "dit.onnx"))
+    if os.path.exists(os.path.join(OUT, "dit.onnx.data")):
+        os.remove(os.path.join(OUT, "dit.onnx.data"))
     onnx.save_model(mp, os.path.join(OUT, "dit.onnx"), save_as_external_data=True, all_tensors_to_one_file=True, location="dit.onnx.data", size_threshold=1024)
     del mp
+    __import__("shutil").rmtree(raw)
     log(dit_export_s=round(time.time() - t0))
     lat2, noise2 = latent(vae, *size2)
     feeds2 = dit_feeds(lat2, noise2)
@@ -485,7 +479,7 @@ def step_up():
     shutil.copy(os.path.join(SRC, "LICENSE"), os.path.join(OUT, "LICENSE"))
     met = json.load(open(os.path.join(OUT, "metrics.json")))
     open(os.path.join(OUT, "README.md"), "w").write(README.format(metrics=json.dumps(met, indent=1)))
-    api = HfApi(token=os.environ["HF_TOKEN"])
+    api = HfApi()
     api.create_repo(repo, exist_ok=True)
     api.upload_folder(folder_path=OUT, repo_id=repo, ignore_patterns=["raw*/**", "raw*"])
     print("https://huggingface.co/" + repo)
@@ -501,16 +495,17 @@ tags: [onnx, seedvr2, super-resolution, image-restoration, directml]
 
 Bản ONNX của [SeedVR2-3B](https://huggingface.co/ByteDance-Seed/SeedVR2-3B) © ByteDance Seed, Apache-2.0, port cho ảnh tĩnh, chạy ONNX Runtime (DirectML, CUDA, CPU).
 
-- `vae_enc.onnx`: x [1,3,H,W] trong [-1,1] → moments [1,32,H/8,W/8] (mean, logvar). fp16, vào/ra fp32.
-- `vae_dec.onnx`: z [1,16,h,w] (latent / 0.9152) → y [1,3,8h,8w]. fp16, vào/ra fp32.
+- `vae_enc.onnx`: x [1,3,H,W] trong [-1,1] → moments [1,32,H/8,W/8] (mean, logvar). fp32.
+- `vae_dec.onnx`: z [1,16,h,w] (latent / 0.9152) → y [1,3,8h,8w]. fp32.
 - `dit.onnx` + `dit.onnx.data`: vid [1,h,w,33] (noise, latent·0.9152, 1) và chỉ mục/mask/RoPE của 2 kiểu cửa sổ → v [1,h,w,16]. Một bước t=1000, text embedding dương gốc đã gộp vào graph. fp16, norm tính fp32.
 
-Khác bản gốc: VAE nhân quả chạy 1 khung nên conv 3D thành conv 2D (khung đầu nhân bản ⇒ cộng nhân theo thời gian), DiT viết lại với hằng điều biến của t=1000 tính sẵn. Mã port: `port_seedvr2.py` trong repo kickscale.
+Khác bản gốc: VAE nhân quả chạy 1 khung nên conv 3D thành conv 2D (khung đầu nhân bản ⇒ cộng nhân theo thời gian), DiT viết lại với hằng điều biến của t=1000 tính sẵn. Mã port: [port_seedvr2.py](https://github.com/sonbeat/kickscale/blob/main/tools/port_seedvr2.py), dùng trong app [KICK Scale](https://sonbeat.github.io/kickscale/).
 
-Sai số so với PyTorch gốc (fp32/bf16):
+Sai số so với PyTorch gốc chạy fp32 hoàn toàn (gốc ép attention bf16 cho flash-attn, lệch fp32 ~52 dB): DiT fp32 port 120 dB, fp16 port 56 dB, ONNX fp16 DirectML 50 dB (PSNR ảnh sau VAE).
 
-```
-{metrics}
+RTX 5070 12 GB, DirectML: 2K 27 giây, 3K 40 giây, 4K 66 giây, VRAM đỉnh ~11,5 GB.
+
+```{metrics}
 ```
 """
 
