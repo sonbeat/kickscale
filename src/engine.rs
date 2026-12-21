@@ -133,7 +133,7 @@ pub struct Job {
     pub out: Option<PathBuf>,
 }
 
-const CANCELLED: &str = "Đã dừng";
+pub const CANCELLED: &str = "Đã dừng";
 
 pub fn spawn(job: Job, tx: Sender<Msg>, cancel: Arc<AtomicBool>, wake: impl Fn() + Send + 'static) {
     std::thread::spawn(move || {
@@ -226,7 +226,11 @@ fn ok<V, R>(r: std::result::Result<V, ort::Error<R>>) -> Result<V> {
 fn session(path: &Path) -> Result<Session> {
     static ENV: std::sync::OnceLock<ort::environment::Environment> = std::sync::OnceLock::new();
     if ENV.get().is_none() {
-        let e = ok(ort::init().with_name("kickscale").build())?;
+        #[cfg(target_os = "macos")]
+        let i = ort::init_from(std::env::current_exe()?.with_file_name("../Frameworks/libonnxruntime.dylib")).map_err(|e| anyhow::anyhow!(e.to_string()))?;
+        #[cfg(not(target_os = "macos"))]
+        let i = ort::init();
+        let e = ok(i.with_name("kickscale").build())?;
         ENV.get_or_init(|| e);
     }
     let b = ok(Session::builder(ENV.get().unwrap()))?;

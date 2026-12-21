@@ -1,6 +1,6 @@
 [package]
 name = "kickscale"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 
 [dependencies]
@@ -8,7 +8,7 @@ eframe = { version = "0.38", features = ["persistence"] }
 egui-phosphor = "0.15"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "tiff"] }
 rfd = "0.18"
-ort = { version = "2.0.0-rc.15", features = ["half"] }
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "tracing", "half"] }
 half = "2"
 ureq = "3"
 serde = { version = "1", features = ["derive"] }
@@ -17,13 +17,14 @@ anyhow = "1"
 serde_json = "1"
 
 [target.'cfg(windows)'.dependencies]
-ort = { version = "2.0.0-rc.15", features = ["directml"] }
+ort = { version = "2.0.0-rc.15", features = ["download-binaries", "tls-native", "copy-dylibs", "api-31", "directml"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-ort = { version = "2.0.0-rc.15", features = ["coreml"] }
+# ponytail: ORT 1.23 là bản cuối có Intel Mac
+ort = { version = "2.0.0-rc.15", features = ["load-dynamic", "api-23", "coreml"] }
 
 [profile.release]
 opt-level = 3

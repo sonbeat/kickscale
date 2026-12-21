@@ -27,11 +27,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: echo "RUSTFLAGS=-C link-arg=$(clang --print-resource-dir)/lib/darwin/libclang_rt.osx.a" >> $GITHUB_ENV
-      - run: cargo build --release
+      - run: |
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+          lipo -create -output target/kickscale target/aarch64-apple-darwin/release/kickscale target/x86_64-apple-darwin/release/kickscale
+          curl -sL https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/onnxruntime-osx-universal2-1.23.2.tgz | tar xz -C target
       - run: |
           V=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           D=target/dmg && A="$D/KICK Scale.app/Contents"
-          mkdir -p "$A/MacOS" "$A/Resources" && cp target/release/kickscale "$A/MacOS/" && cp installer/kickscale.icns "$A/Resources/"
+          mkdir -p "$A/MacOS" "$A/Resources" "$A/Frameworks" && cp target/kickscale "$A/MacOS/" && cp installer/kickscale.icns "$A/Resources/"
+          cp target/onnxruntime-osx-universal2-1.23.2/lib/libonnxruntime.1.23.2.dylib "$A/Frameworks/libonnxruntime.dylib"
           sed "s/VERSION/$V/g" installer/Info.plist > "$A/Info.plist"
           codesign --force --deep -s - "$D/KICK Scale.app"
           ln -s /Applications $D/Applications

@@ -49,10 +49,22 @@ struct App {
     cancel: Arc<AtomicBool>,
     settings: bool,
     upd: update::Updater,
+    /// file đã xong, lỗi của lượt vừa chạy
+    result: Option<(Vec<PathBuf>, Vec<String>)>,
 }
 
 fn gb(b: u64) -> String {
     if b >= 1 << 30 { format!("{:.1} GB", b as f64 / (1u64 << 30) as f64) } else { format!("{} MB", b >> 20) }
+}
+
+/// Mở file bằng app mặc định
+fn open(p: &Path) {
+    #[cfg(windows)]
+    let _ = std::process::Command::new("explorer").arg(p).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(p).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let _ = std::process::Command::new("xdg-open").arg(p).spawn();
 }
 
 fn reveal(p: &Path) {
@@ -71,7 +83,7 @@ impl App {
         prefs.model = prefs.model.min(MODELS.len() - 1);
         prefs.res = prefs.res.min(PRESETS.len());
         prefs.custom = prefs.custom.clamp(MIN_EDGE, MAX_EDGE);
-        let mut app = App { out_dir: prefs.out_dir.clone(), to_source: prefs.to_source, prefs, items: vec![], rx: None, cancel: Arc::default(), settings: std::env::var_os("KICKSCALE_SETTINGS").is_some(), upd: update::Updater::new() };
+        let mut app = App { out_dir: prefs.out_dir.clone(), to_source: prefs.to_source, prefs, items: vec![], rx: None, cancel: Arc::default(), settings: std::env::var_os("KICKSCALE_SETTINGS").is_some(), upd: update::Updater::new(), result: None };
         app.upd.check(&cc.egui_ctx, true);
         app.add(std::env::args().skip(1).map(PathBuf::from));
         app
@@ -127,6 +139,12 @@ impl App {
         }
         if finished {
             self.rx = None;
+            let done: Vec<PathBuf> = self.items.iter().filter_map(|i| if let Status::Done(d) = &i.status { Some(d.clone()) } else { None }).collect();
+            let errs: Vec<String> = self.items.iter().filter_map(|i| if let Status::Err(e) = &i.status { Some(e.clone()) } else { None }).filter(|e| e != engine::CANCELLED).collect();
+            if !done.is_empty() || !errs.is_empty() {
+                self.items.retain(|i| !matches!(i.status, Status::Done(_)));
+                self.result = Some((done, errs));
+            }
         }
     }
 
@@ -298,6 +316,52 @@ impl App {
         });
     }
 
+    fn result_modal(&mut self, ctx: &Context) {
+        let Some((done, errs)) = &self.result else { return };
+        let mut close = false;
+        let frame = Frame::new().fill(pal().surface).stroke(Stroke::new(1.0, pal().outline)).corner_radius(12).inner_margin(Margin::same(24));
+        let r = Modal::new(Id::unique("result")).backdrop_color(Color32::from_black_alpha(150)).frame(frame).show(ctx, |ui| {
+            ui.set_width(380.0);
+            let title = match done.len() {
+                0 => "Không phóng to được".to_string(),
+                1 => "Xong".to_string(),
+                n => format!("Xong {n} ảnh"),
+            };
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(title).font(semibold(20.0)).color(pal().text));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui::icon_button(ui, icon::X, 30.0).clicked() {
+                        close = true;
+                    }
+                });
+            });
+            if let [f] = done.as_slice() {
+                ui.add(Label::new(RichText::new(f.file_name().unwrap_or_default().to_string_lossy()).font(regular(14.0)).color(pal().muted)).truncate());
+            }
+            if let Some(e) = errs.first() {
+                ui.add_space(6.0);
+                ui.add(Label::new(RichText::new(format!("{} ảnh lỗi: {e}", errs.len())).font(regular(13.5)).color(pal().danger)).wrap());
+            }
+            if let Some(f) = done.first() {
+                ui.add_space(20.0);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let one = done.len() == 1;
+                    if one && ui::button_w(ui, "Mở file", Kind::Primary, 120.0).clicked() {
+                        open(f);
+                        close = true;
+                    }
+                    if ui::button(ui, "Mở thư mục", if one { Kind::Ghost } else { Kind::Primary }).clicked() {
+                        reveal(f);
+                        close = true;
+                    }
+                });
+            }
+        });
+        if close || r.should_close() {
+            self.result = None;
+        }
+    }
+
     fn settings_page(&mut self, ui: &mut Ui) {
         ui::label(ui, "Thư mục xuất mặc định");
         if ui::path_row(ui, &self.prefs.out_dir, "Chưa chọn thư mục", true)
@@ -373,6 +437,7 @@ impl eframe::App for App {
             let mut bottom = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_max(pos2(ui.min_rect().left(), ui.max_rect().bottom() - controls_h), ui.max_rect().right_bottom())));
             self.controls(&mut bottom);
         });
+        self.result_modal(&ctx);
         self.upd.modal(&ctx, &mut self.prefs.update_seen);
     }
 

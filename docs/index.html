@@ -9,7 +9,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <style>
 :root{--bg:#131313;--surface:#1d1d1d;--outline:#3a3a3a;--accent:#7c6dff;--accent-hover:#9184ff;--text:#fefefe;--muted:#919191}
 *{box-sizing:border-box;margin:0}
@@ -19,7 +18,8 @@ main{flex:1;display:flex;flex-direction:column;align-items:center;justify-conten
 h1{font-size:clamp(30px,5vw,52px);font-weight:600;letter-spacing:-.02em;text-align:center;margin-bottom:48px}
 .grid{display:grid;grid-template-columns:repeat(2,280px);gap:20px}
 .card{aspect-ratio:1;background:var(--surface);border:1px solid var(--outline);border-radius:16px;display:flex;flex-direction:column;align-items:center;gap:12px;padding:44px 24px 24px;text-align:center}
-.card i{font-size:72px}
+.card svg{width:72px;height:72px}
+.win{padding:6px}
 .card h2{font-size:20px;font-weight:600}
 .btn{margin-top:6px;padding:11px 28px;border-radius:10px;background:var(--accent);color:#000;font-weight:600;font-size:15px;text-decoration:none}
 .btn:hover{background:var(--accent-hover)}
@@ -35,16 +35,16 @@ footer a{color:inherit}
   <h1>Phóng to ảnh bằng AI</h1>
   <div class="grid">
     <div class="card">
-      <i class="ph-fill ph-windows-logo"></i>
+      <svg class="win" viewBox="0 0 24 24" fill="#0078d4"><rect width="11.4" height="11.4"/><rect x="12.6" width="11.4" height="11.4"/><rect y="12.6" width="11.4" height="11.4"/><rect x="12.6" y="12.6" width="11.4" height="11.4"/></svg>
       <h2>Windows</h2>
       <a class="btn" href="https://github.com/sonbeat/kickscale/releases/latest/download/kickscale-setup.exe">Tải xuống</a>
       <p class="note">Windows 10, 11</p>
     </div>
     <div class="card">
-      <i class="ph-fill ph-apple-logo"></i>
+      <svg viewBox="0 0 24 24" fill="#fff"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
       <h2>macOS</h2>
       <a class="btn" href="https://github.com/sonbeat/kickscale/releases/latest/download/kickscale-mac.dmg">Tải xuống</a>
-      <p class="note">Chip Apple, macOS 13.4+</p>
+      <p class="note">Intel, chip Apple, macOS 13.4+</p>
     </div>
   </div>
 </main>

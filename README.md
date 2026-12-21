@@ -2,7 +2,7 @@
 
 Phần mềm phóng to ảnh bằng AI, chạy ngay trên máy, miễn phí. Thả ảnh vào, chọn chất lượng và độ phân giải, bấm **Bắt đầu**.
 
-Tải: **[sonbeat.github.io/kickscale](https://sonbeat.github.io/kickscale/)** (Windows, macOS Apple Silicon). App tự báo khi có bản mới.
+Tải: **[sonbeat.github.io/kickscale](https://sonbeat.github.io/kickscale/)** (Windows; macOS Intel và chip Apple). App tự báo khi có bản mới.
 
 - Windows: chạy GPU qua DirectML (NVIDIA, AMD, Intel đều được). macOS: CoreML. Linux: CPU.
 - Thả được cả thư mục, xuất PNG ra thư mục nguồn hoặc thư mục tuỳ chọn.
