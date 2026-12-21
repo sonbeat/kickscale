@@ -505,7 +505,8 @@ Sai số so với PyTorch gốc chạy fp32 hoàn toàn (gốc ép attention bf1
 
 RTX 5070 12 GB, DirectML: 2K 27 giây, 3K 40 giây, 4K 66 giây, VRAM đỉnh ~11,5 GB.
 
-```{metrics}
+```
+{metrics}
 ```
 """
 
