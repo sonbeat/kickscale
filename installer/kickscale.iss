@@ -43,3 +43,4 @@ Name: "{autodesktop}\KICK Scale"; Filename: "{app}\kickscale.exe"; Tasks: deskto
 
 [Run]
 Filename: "{app}\kickscale.exe"; Description: "{cm:LaunchProgram,KICK Scale}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\kickscale.exe"; Flags: nowait postinstall skipifnotsilent

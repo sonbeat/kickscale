@@ -6,7 +6,9 @@ use std::sync::mpsc;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const API: &str = "https://api.github.com/repos/sonbeat/kickscale/releases/latest";
+#[cfg(not(windows))]
 const PAGE: &str = "https://sonbeat.github.io/kickscale/";
+const GO: &str = if cfg!(windows) { "Cập nhật" } else { "Tải bản mới" };
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Release {
@@ -24,13 +26,50 @@ enum Check {
 
 type Found = (Result<Option<Release>, String>, bool);
 
-/// Báo bản mới từ GitHub Releases, bấm thì mở trang tải
+#[cfg_attr(not(windows), allow(dead_code))]
+enum Get {
+    Progress(f32),
+    Done,
+    Fail,
+}
+
+/// Báo bản mới từ GitHub Releases. Windows tự tải bộ cài rồi cài ngầm, Mac mở trang tải
 pub struct Updater {
     found: Option<Release>,
     open: bool,
     check: Check,
     tx: mpsc::Sender<Found>,
     rx: mpsc::Receiver<Found>,
+    get: Option<mpsc::Receiver<Get>>,
+    pct: Option<f32>,
+    fail: bool,
+}
+
+/// Tải bộ cài của bản v về thư mục tạm
+#[cfg(windows)]
+fn fetch(v: &str, tx: &mpsc::Sender<Get>, ctx: &Context) -> Result<std::path::PathBuf, Box<dyn std::error::Error>> {
+    use std::io::{Read, Write};
+    let r = ureq::get(format!("https://github.com/sonbeat/kickscale/releases/download/v{v}/kickscale-setup.exe")).header("User-Agent", "kickscale").call()?;
+    let total = r.headers().get("content-length").and_then(|x| x.to_str().ok()?.parse::<f32>().ok()).unwrap_or(0.0);
+    let path = std::env::temp_dir().join("kickscale-setup.exe");
+    let mut f = std::fs::File::create(&path)?;
+    let (mut rd, mut buf, mut n) = (r.into_body().into_reader(), vec![0u8; 1 << 16], 0.0);
+    loop {
+        let k = rd.read(&mut buf)?;
+        if k == 0 {
+            break;
+        }
+        f.write_all(&buf[..k])?;
+        n += k as f32;
+        if total > 0.0 {
+            tx.send(Get::Progress(n / total)).ok();
+            ctx.request_repaint();
+        }
+    }
+    if total > 0.0 && n < total {
+        return Err("tải thiếu".into());
+    }
+    Ok(path)
 }
 
 fn ver(s: &str) -> Vec<u64> {
@@ -76,7 +115,27 @@ fn link(ui: &mut Ui, t: &str) -> Response {
 impl Updater {
     pub fn new() -> Self {
         let (tx, rx) = mpsc::channel();
-        Updater { found: None, open: false, check: Check::Idle, tx, rx }
+        Updater { found: None, open: false, check: Check::Idle, tx, rx, get: None, pct: None, fail: false }
+    }
+
+    /// Bấm cập nhật; true = đóng hộp thoại
+    #[cfg(not(windows))]
+    fn start(&mut self, ctx: &Context, _v: &str) -> bool {
+        ctx.open_url(OpenUrl::new_tab(PAGE));
+        true
+    }
+
+    #[cfg(windows)]
+    fn start(&mut self, ctx: &Context, v: &str) -> bool {
+        let (tx, rx) = mpsc::channel();
+        (self.get, self.pct, self.fail) = (Some(rx), Some(0.0), false);
+        let (v, ctx) = (v.to_string(), ctx.clone());
+        std::thread::spawn(move || {
+            let ok = fetch(&v, &tx, &ctx).ok().and_then(|p| std::process::Command::new(p).args(["/SILENT", "/SP-", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]).spawn().ok());
+            tx.send(if ok.is_some() { Get::Done } else { Get::Fail }).ok();
+            ctx.request_repaint();
+        });
+        false
     }
 
     /// auto = lúc mở app: bản đã bấm "Để sau" thì không tự hiện lại
@@ -112,7 +171,15 @@ impl Updater {
 
     pub fn modal(&mut self, ctx: &Context, seen: &mut String) {
         let Some(u) = self.found.clone().filter(|_| self.open) else { return };
-        let mut close = false;
+        while let Some(m) = self.get.as_ref().and_then(|r| r.try_recv().ok()) {
+            match m {
+                Get::Progress(p) => self.pct = Some(p.min(1.0)),
+                // bộ cài chạy ngầm, đóng app để thay file
+                Get::Done => ctx.send_viewport_cmd(ViewportCommand::Close),
+                Get::Fail => (self.pct, self.fail, self.get) = (None, true, None),
+            }
+        }
+        let (mut close, mut go) = (false, false);
         let frame = Frame::new().fill(pal().surface).stroke(Stroke::new(1.0, pal().outline)).corner_radius(12).inner_margin(Margin::same(24));
         let r = Modal::new(Id::unique("update")).backdrop_color(Color32::from_black_alpha(150)).frame(frame).show(ctx, |ui| {
             ui.set_width(400.0);
@@ -136,17 +203,31 @@ impl Updater {
                 }
             });
             ui.add_space(20.0);
+            if let Some(p) = self.pct {
+                let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 6.0), Sense::hover());
+                ui.painter().rect_filled(bar, 3, pal().field);
+                ui.painter().rect_filled(Rect::from_min_size(bar.min, vec2(bar.width() * p, bar.height())), 3, pal().accent);
+                ui.add_space(8.0);
+                ui.label(RichText::new(format!("Đang tải bản mới {:.0}%", p * 100.0)).font(regular(13.5)).color(pal().muted));
+                return;
+            }
+            if self.fail {
+                ui.label(RichText::new("Tải không được, xem lại mạng rồi thử lại").font(regular(13.5)).color(pal().danger));
+                ui.add_space(10.0);
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui::button_w(ui, "Tải bản mới", Kind::Primary, 140.0).clicked() {
-                    ctx.open_url(OpenUrl::new_tab(PAGE));
-                    close = true;
+                if ui::button_w(ui, if self.fail { "Thử lại" } else { GO }, Kind::Primary, 140.0).clicked() {
+                    go = true;
                 }
                 if ui::button(ui, "Để sau", Kind::Ghost).clicked() {
                     close = true;
                 }
             });
         });
-        if close || r.should_close() {
+        if go && self.start(ctx, &u.version) {
+            close = true;
+        }
+        if (close || r.should_close()) && self.pct.is_none() {
             *seen = u.version;
             self.open = false;
         }
